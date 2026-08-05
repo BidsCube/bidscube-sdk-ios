@@ -14,18 +14,18 @@ struct VastMetadataParserTests {
         let metadata = VastMetadataParser.parse(VideoInterstitialTestVAST.withoutCompanion)
         #expect(metadata.previewImageUrl == nil)
         #expect(metadata.clickUrl?.absoluteString == VideoInterstitialTestVAST.sampleVideoClick)
-        #expect(metadata.skipOffsetSeconds == 0)
+        #expect(metadata.skipOffsetSeconds == 5)
     }
 
     @Test func qaWithoutPreviewHasNoParsedPreview() {
         let metadata = VastMetadataParser.parse(VideoInterstitialTestVAST.qaWithoutPreview)
         #expect(metadata.previewImageUrl == nil)
-        #expect(metadata.skipOffsetSeconds == 0)
+        #expect(metadata.skipOffsetSeconds == VideoInterstitialDefaults.skipOffsetSeconds)
     }
 
     @Test func qaWithPreviewParsesCompanionImageAndClick() {
         let metadata = VastMetadataParser.parse(VideoInterstitialTestVAST.qaWithPreview)
-        #expect(metadata.previewImageUrl?.absoluteString == "https://www.gstatic.com/webp/gallery/3.jpg")
+        #expect(metadata.companion == .staticImage(URL(string: "https://www.gstatic.com/webp/gallery/3.jpg")!))
         #expect(metadata.clickUrl?.absoluteString == "https://www.google.com")
         #expect(metadata.skipOffsetSeconds == 5)
     }
@@ -34,7 +34,7 @@ struct VastMetadataParserTests {
         #expect(VastMetadataParser.extractCompanionImageUrl(from: VideoInterstitialTestVAST.qaWithPreview) == "https://www.gstatic.com/webp/gallery/3.jpg")
     }
 
-    @Test func usesDefaultSkipWhenCompanionPresentButSkipMissing() {
+    @Test func usesDefaultSkipWhenVASTSkipMissing() {
         let vast = """
         <VAST version="3.0">
           <Ad>
@@ -63,10 +63,10 @@ struct VastMetadataParserTests {
         #expect(metadata.skipOffsetSeconds == VideoInterstitialDefaults.skipOffsetSeconds)
     }
 
-    @Test func noSkipWithoutCompanionEvenWhenLinearHasNoSkipOffset() {
+    @Test func usesDefaultSkipWithoutCompanionWhenLinearHasNoSkipOffset() {
         let metadata = VastMetadataParser.parse(VideoInterstitialTestVAST.withoutSkipOffset)
         #expect(metadata.previewImageUrl == nil)
-        #expect(metadata.skipOffsetSeconds == 0)
+        #expect(metadata.skipOffsetSeconds == VideoInterstitialDefaults.skipOffsetSeconds)
     }
 
     @Test func invalidXmlReturnsDefaultsSafely() {

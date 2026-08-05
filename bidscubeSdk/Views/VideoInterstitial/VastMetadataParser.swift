@@ -8,43 +8,94 @@ enum VastMetadataParser {
             return VideoInterstitialMetadata()
         }
 
-        let companionImage = extractCompanionImageUrl(from: trimmed)
-        let companionClick = extractCompanionClickThrough(from: trimmed)
+        let companionBlock = extractCompanionBlock(from: trimmed)
+        let companion = companionBlock.flatMap { extractCompanion(from: $0) }
+        let companionClick = companionBlock.flatMap { extractCompanionClickThrough(from: $0) }
+        let companionClickTracking = companionBlock.map { extractCompanionClickTracking(from: $0) } ?? []
+        let companionViewTracking = companionBlock.map { extractCompanionViewTracking(from: $0) } ?? []
         let videoClick = extractVideoClickThrough(from: trimmed)
         let parsedSkip = extractSkipOffsetSeconds(from: trimmed)
 
         let resolvedClickString = firstNonEmpty(companionClick, videoClick)
         let resolvedClickUrl = resolvedClickString.flatMap { URL(string: $0) } ?? VideoInterstitialDefaults.clickUrl
-        let parsedPreviewUrl = companionImage.flatMap { URL(string: $0) }
-        let hasCompanionPreview = parsedPreviewUrl != nil
-        let resolvedSkip: Int
-        if hasCompanionPreview {
-            resolvedSkip = parsedSkip > 0 ? parsedSkip : VideoInterstitialDefaults.skipOffsetSeconds
-        } else {
-            resolvedSkip = 0
-        }
+        let resolvedSkip = parsedSkip > 0 ? parsedSkip : VideoInterstitialDefaults.skipOffsetSeconds
 
         return VideoInterstitialMetadata(
-            previewImageUrl: parsedPreviewUrl,
+            previewImageUrl: companion?.staticImageURL,
             clickUrl: resolvedClickUrl,
-            skipOffsetSeconds: resolvedSkip
+            skipOffsetSeconds: resolvedSkip,
+            companion: companion,
+            companionClickTrackingUrls: companionClickTracking,
+            companionViewTrackingUrls: companionViewTracking
         )
     }
 
-    static func extractCompanionImageUrl(from vastXml: String) -> String? {
-        guard let companionBlock = firstMatch(in: vastXml, pattern: "<Companion[^>]*>[\\s\\S]*?</Companion>", options: [.caseInsensitive]) else {
-            return nil
+    static func extractCompanionBlock(from vastXml: String) -> String? {
+        firstMatch(in: vastXml, pattern: "<Companion[^>]*>[\\s\\S]*?</Companion>", options: [.caseInsensitive])
+    }
+
+    static func extractCompanion(from companionBlock: String) -> VideoInterstitialCompanion? {
+        if let html = firstMatch(
+            in: companionBlock,
+            pattern: "<HTMLResource[^>]*>([\\s\\S]*?)</HTMLResource>",
+            options: [.caseInsensitive]
+        ).map(cleanText), !html.isEmpty {
+            return .html(html)
         }
+
+        if let iframeString = firstMatch(
+            in: companionBlock,
+            pattern: "<IFrameResource[^>]*>([\\s\\S]*?)</IFrameResource>",
+            options: [.caseInsensitive]
+        ).map(cleanText),
+           let iframeURL = URL(string: iframeString), !iframeString.isEmpty {
+            return .iframe(iframeURL)
+        }
+
+        if let staticString = firstMatch(
+            in: companionBlock,
+            pattern: "<StaticResource[^>]*>([\\s\\S]*?)</StaticResource>",
+            options: [.caseInsensitive]
+        ).map(cleanText),
+           let staticURL = URL(string: staticString), !staticString.isEmpty {
+            return .staticImage(staticURL)
+        }
+
+        return nil
+    }
+
+    static func extractCompanionImageUrl(from vastXml: String) -> String? {
+        guard let companionBlock = extractCompanionBlock(from: vastXml) else { return nil }
         return firstMatch(in: companionBlock, pattern: "<StaticResource[^>]*>([\\s\\S]*?)</StaticResource>", options: [.caseInsensitive])
             .map(cleanText)
     }
 
-    static func extractCompanionClickThrough(from vastXml: String) -> String? {
-        guard let companionBlock = firstMatch(in: vastXml, pattern: "<Companion[^>]*>[\\s\\S]*?</Companion>", options: [.caseInsensitive]) else {
-            return nil
-        }
-        return firstMatch(in: companionBlock, pattern: "<CompanionClickThrough[^>]*>([\\s\\S]*?)</CompanionClickThrough>", options: [.caseInsensitive])
+    static func extractCompanionClickThrough(from companionBlock: String) -> String? {
+        firstMatch(in: companionBlock, pattern: "<CompanionClickThrough[^>]*>([\\s\\S]*?)</CompanionClickThrough>", options: [.caseInsensitive])
             .map(cleanText)
+    }
+
+    static func extractCompanionClickTracking(from companionBlock: String) -> [URL] {
+        extractAllMatches(
+            in: companionBlock,
+            pattern: "<CompanionClickTracking[^>]*>([\\s\\S]*?)</CompanionClickTracking>",
+            options: [.caseInsensitive]
+        )
+        .compactMap { URL(string: $0) }
+    }
+
+    static func extractCompanionViewTracking(from companionBlock: String) -> [URL] {
+        let creativeView = extractAllMatches(
+            in: companionBlock,
+            pattern: "<Tracking[^>]*event\\s*=\\s*\"creativeView\"[^>]*>([\\s\\S]*?)</Tracking>",
+            options: [.caseInsensitive]
+        )
+        let impression = extractAllMatches(
+            in: companionBlock,
+            pattern: "<Tracking[^>]*event\\s*=\\s*\"impression\"[^>]*>([\\s\\S]*?)</Tracking>",
+            options: [.caseInsensitive]
+        )
+        return (creativeView + impression).compactMap { URL(string: $0) }
     }
 
     static func extractVideoClickThrough(from vastXml: String) -> String? {
@@ -112,6 +163,17 @@ enum VastMetadataParser {
             return String(text[fullRange])
         }
         return nil
+    }
+
+    private static func extractAllMatches(in text: String, pattern: String, options: NSRegularExpression.Options = []) -> [String] {
+        guard let regex = try? NSRegularExpression(pattern: pattern, options: options) else { return [] }
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        return regex.matches(in: text, options: [], range: range).compactMap { match in
+            if match.numberOfRanges > 1, let captureRange = Range(match.range(at: 1), in: text) {
+                return cleanText(String(text[captureRange]))
+            }
+            return nil
+        }
     }
 
     private static func cleanText(_ raw: String) -> String {

@@ -8,22 +8,17 @@ enum VideoInterstitialState {
     case skipped
     case completed
     case showingEndCard
+    case postVideoHolding
     case closed
     case failed
 }
 
 final class VideoInterstitialViewController: UIViewController {
 
-    private enum SessionEnd {
-        case none
-        case completed
-        case skipped
-        case failed
-    }
-
     private let placementId: String
     private let metadata: VideoInterstitialMetadata
     private weak var callback: AdCallback?
+    private let autoClose: Bool
 
     private let adTagUrl: String?
     private let adsResponse: String?
@@ -31,13 +26,7 @@ final class VideoInterstitialViewController: UIViewController {
     private let isEmbedded: Bool
 
     private var state: VideoInterstitialState = .idle
-    private var sessionEnd: SessionEnd = .none
-
-    private var endCardShown = false
-    private var skippableCallbackEmitted = false
-    private var closedCallbackEmitted = false
-    private var clickCallbackEmitted = false
-    private var displayedCallbackEmitted = false
+    private let callbackTracker = VideoInterstitialCallbackTracker()
 
     private let videoContainer = UIView()
     private var imaPlayer: IMAVideoInterstitialPlayer?
@@ -45,9 +34,14 @@ final class VideoInterstitialViewController: UIViewController {
     private var endCardView: VideoInterstitialEndCardView?
     private var hasStartedPlayback = false
     private var videoPhaseFinished = false
+    private var displayedCallbackEmitted = false
 
-    private var hasPreviewEndCard: Bool {
-        metadata.previewImageUrl != nil
+    private var sessionPolicy: VideoInterstitialSessionPolicy {
+        VideoInterstitialSessionPolicy(autoClose: autoClose, metadata: metadata)
+    }
+
+    private var hasCompanion: Bool {
+        metadata.hasCompanion
     }
 
     init(
@@ -56,6 +50,7 @@ final class VideoInterstitialViewController: UIViewController {
         adTagUrl: String? = nil,
         adsResponse: String? = nil,
         vastXmlForSkipParsing: String? = nil,
+        autoClose: Bool = false,
         isEmbedded: Bool = false,
         callback: AdCallback?
     ) {
@@ -64,6 +59,7 @@ final class VideoInterstitialViewController: UIViewController {
         self.adTagUrl = adTagUrl
         self.adsResponse = adsResponse
         self.vastXmlForSkipParsing = vastXmlForSkipParsing ?? adsResponse
+        self.autoClose = autoClose
         self.isEmbedded = isEmbedded
         self.callback = callback
         super.init(nibName: nil, bundle: nil)
@@ -77,7 +73,7 @@ final class VideoInterstitialViewController: UIViewController {
     }
 
     deinit {
-        imaPlayer?.destroy()
+        releasePlayer()
     }
 
     override func viewDidLoad() {
@@ -115,7 +111,7 @@ final class VideoInterstitialViewController: UIViewController {
             self?.handleSkipTapped()
         }
         skipOverlay.onCloseTapped = { [weak self] in
-            self?.handleVideoCloseTapped()
+            self?.handleManualCloseTapped()
         }
         skipOverlay.onSkipEnabled = { [weak self] in
             self?.handleSkipBecameActive()
@@ -156,43 +152,44 @@ final class VideoInterstitialViewController: UIViewController {
 
     private func handleSkipBecameActive() {
         imaPlayer?.markSkipOffsetReached()
-        emitSkippableIfNeeded()
+        callbackTracker.emitSkippableIfNeeded { [weak self] in
+            guard let self else { return }
+            transition(to: .skippable)
+            callback?.onVideoAdSkippable(placementId)
+        }
     }
 
     private func handleSkipTapped() {
         guard state == .playing || state == .skippable else { return }
-        guard sessionEnd == .none else { return }
+        guard !videoPhaseFinished else { return }
         imaPlayer?.skip()
     }
 
-    private func handleVideoCloseTapped() {
-        guard hasPreviewEndCard else { return }
-        guard sessionEnd == .none else {
-            dismissInterstitial()
+    private func handleManualCloseTapped() {
+        if !videoPhaseFinished, hasCompanion {
+            finishVideoPhase(skipped: true)
             return
         }
-        finishVideoPhase(skipped: true)
+        closeAdSession()
     }
 
     func openLandingPage() {
-        guard !clickCallbackEmitted else { return }
-        guard let url = metadata.clickUrl else { return }
-        clickCallbackEmitted = true
-        callback?.onAdClicked(placementId)
-        UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        callbackTracker.emitClickIfNeeded { [weak self] in
+            guard let self, let url = metadata.clickUrl else { return }
+            callback?.onAdClicked(placementId)
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        }
     }
 
     private func showEndCard() {
-        guard hasPreviewEndCard else { return }
-        guard !endCardShown else { return }
-        endCardShown = true
+        guard sessionPolicy.shouldShowEndCardAfterVideoPhase() else { return }
+        guard endCardView == nil else { return }
         transition(to: .showingEndCard)
 
         let endCard = VideoInterstitialEndCardView(metadata: metadata)
         endCard.translatesAutoresizingMaskIntoConstraints = false
         endCard.onPreviewTapped = { [weak self] in self?.openLandingPage() }
         endCard.onCTATapped = { [weak self] in self?.openLandingPage() }
-        endCard.onCloseTapped = { [weak self] in self?.dismissInterstitial() }
 
         view.addSubview(endCard)
         NSLayoutConstraint.activate([
@@ -204,11 +201,13 @@ final class VideoInterstitialViewController: UIViewController {
         endCardView = endCard
         videoContainer.isHidden = true
         view.bringSubviewToFront(endCard)
-        callback?.onEndCardShown(placementId)
+
+        callbackTracker.emitEndCardShownIfNeeded { [weak self] in
+            self?.callback?.onEndCardShown(self?.placementId ?? "")
+        }
     }
 
     private func resolvedSkipOffsetSeconds() -> Int {
-        guard hasPreviewEndCard else { return 0 }
         let parsedSkip = vastXmlForSkipParsing.map { VastMetadataParser.extractSkipOffsetSeconds(from: $0) } ?? 0
         if parsedSkip > 0 { return parsedSkip }
         return metadata.skipOffsetSeconds
@@ -219,32 +218,58 @@ final class VideoInterstitialViewController: UIViewController {
         videoPhaseFinished = true
 
         if skipped {
-            markSkippedIfNeeded()
+            callbackTracker.emitVideoSkippedIfNeeded { [weak self] in
+                self?.callback?.onVideoAdSkipped(self?.placementId ?? "")
+            }
             transition(to: .skipped)
         } else {
-            markCompletedIfNeeded()
+            callbackTracker.emitVideoCompletedIfNeeded { [weak self] in
+                self?.callback?.onVideoAdCompleted(self?.placementId ?? "")
+            }
             transition(to: .completed)
         }
 
-        imaPlayer?.destroy()
-        imaPlayer?.removeFromSuperview()
-        imaPlayer = nil
         skipOverlay.hideOverlay()
 
-        if hasPreviewEndCard {
+        let policy = sessionPolicy
+        switch policy.postVideoAction {
+        case .dismissImmediately:
+            releasePlayer()
+            closeAdSession()
+
+        case .showEndCard:
+            releasePlayer()
             showEndCard()
-        } else {
-            dismissInterstitial()
+
+        case .retainPlayerShowManualClose:
+            transition(to: .postVideoHolding)
+            skipOverlay.showCloseOnly()
+            skipOverlay.isHidden = false
         }
     }
 
-    private func dismissInterstitial() {
-        guard !closedCallbackEmitted else { return }
-        closedCallbackEmitted = true
-        transition(to: .closed)
-        imaPlayer?.destroy()
-        callback?.onAdClosed(placementId)
+    /// Centralized fullscreen session teardown.
+    private func closeAdSession() {
+        callbackTracker.emitCloseIfNeeded { [weak self] in
+            guard let self else { return }
+            transition(to: .closed)
+            callback?.onAdClosed(placementId)
+        }
 
+        releasePlayer()
+        endCardView?.removeFromSuperview()
+        endCardView = nil
+        skipOverlay.hideOverlay()
+        dismissPresentationIfNeeded()
+    }
+
+    private func releasePlayer() {
+        imaPlayer?.destroy()
+        imaPlayer?.removeFromSuperview()
+        imaPlayer = nil
+    }
+
+    private func dismissPresentationIfNeeded() {
         if isEmbedded {
             willMove(toParent: nil)
             view.removeFromSuperview()
@@ -265,32 +290,13 @@ final class VideoInterstitialViewController: UIViewController {
         callback?.onAdDisplayed(placementId)
     }
 
-    private func markCompletedIfNeeded() {
-        guard sessionEnd == .none else { return }
-        sessionEnd = .completed
-        callback?.onVideoAdCompleted(placementId)
-    }
-
-    private func markSkippedIfNeeded() {
-        guard sessionEnd == .none else { return }
-        sessionEnd = .skipped
-        callback?.onVideoAdSkipped(placementId)
-    }
-
-    private func emitSkippableIfNeeded() {
-        guard !skippableCallbackEmitted else { return }
-        skippableCallbackEmitted = true
-        transition(to: .skippable)
-        callback?.onVideoAdSkippable(placementId)
-    }
-
     private func fail(code: Int, message: String) {
-        guard sessionEnd == .none else { return }
-        sessionEnd = .failed
+        guard !videoPhaseFinished else { return }
+        videoPhaseFinished = true
         transition(to: .failed)
-        imaPlayer?.destroy()
+        releasePlayer()
         callback?.onAdFailed(placementId, errorCode: code, errorMessage: message)
-        dismissInterstitial()
+        closeAdSession()
     }
 
     private func transition(to newState: VideoInterstitialState) {
@@ -301,14 +307,17 @@ final class VideoInterstitialViewController: UIViewController {
         super.viewDidDisappear(animated)
         guard isBeingDismissed || isMovingFromParent else { return }
 
-        if sessionEnd == .none {
-            markSkippedIfNeeded()
+        if !videoPhaseFinished {
+            callbackTracker.emitVideoSkippedIfNeeded { [weak self] in
+                self?.callback?.onVideoAdSkipped(self?.placementId ?? "")
+            }
         }
-        if !closedCallbackEmitted {
-            closedCallbackEmitted = true
-            callback?.onAdClosed(placementId)
+
+        if !callbackTracker.closeEmitted {
+            closeAdSession()
+        } else {
+            releasePlayer()
         }
-        imaPlayer?.destroy()
     }
 }
 
@@ -321,12 +330,8 @@ extension VideoInterstitialViewController: IMAVideoInterstitialPlayerDelegate {
         transition(to: .playing)
         callback?.onVideoAdStarted(placementId)
 
-        if hasPreviewEndCard {
-            skipOverlay.isHidden = false
-            skipOverlay.startSkipCountdown(resolvedSkipOffsetSeconds())
-        } else {
-            skipOverlay.hideOverlay()
-        }
+        skipOverlay.isHidden = false
+        skipOverlay.startSkipCountdown(resolvedSkipOffsetSeconds())
     }
 
     func imaPlayerDidComplete() {
@@ -339,5 +344,11 @@ extension VideoInterstitialViewController: IMAVideoInterstitialPlayerDelegate {
 
     func imaPlayerDidFail(code: Int, message: String) {
         fail(code: code, message: message)
+    }
+}
+
+extension BidscubeSDK {
+    static func resolvedAutoClose() -> Bool {
+        getConfiguration()?.autoClose ?? false
     }
 }

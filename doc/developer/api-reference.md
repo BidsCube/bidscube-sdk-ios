@@ -29,6 +29,7 @@ Complete reference for public static methods on `BidscubeSDK` (`bidscubeSdk/Bids
 | `skAdNetworkId(_:)` | nil | Optional network ID |
 | `skAdNetworkConversionValue(_:)` | 0 | Initial conversion value 0–63 |
 | `userId(_:)` | nil | Publisher user id; sent as `user_id` on ad requests |
+| `autoClose(_:)` | false | Fullscreen video auto-dismiss after completion/skip (no end card) |
 | `openRtbPodMetadataEnabled(_:)` | true | Enable OpenRTB pod metadata parsing on video responses |
 | `videoPodDurationValidationMode(_:)` | `.lenient` | `.lenient` or `.strict` slot duration checks |
 | `videoPodSkipPolicy(_:)` | `.skipCurrentAndContinue` | Pod behaviour on skip |

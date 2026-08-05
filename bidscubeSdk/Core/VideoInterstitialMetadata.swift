@@ -9,6 +9,13 @@ public struct VideoInterstitialMetadata {
     public let previewImageUrl: URL?
     public let clickUrl: URL?
     public let skipOffsetSeconds: Int
+    public let companion: VideoInterstitialCompanion?
+    public let companionClickTrackingUrls: [URL]
+    public let companionViewTrackingUrls: [URL]
+
+    public var hasCompanion: Bool {
+        companion != nil
+    }
 
     public init(
         appTitle: String = "Test game android",
@@ -18,16 +25,22 @@ public struct VideoInterstitialMetadata {
         ctaText: String = "Install Now",
         previewImageUrl: URL? = nil,
         clickUrl: URL? = URL(string: "https://example.com/clickthrough"),
-        skipOffsetSeconds: Int = 5
+        skipOffsetSeconds: Int = 15,
+        companion: VideoInterstitialCompanion? = nil,
+        companionClickTrackingUrls: [URL] = [],
+        companionViewTrackingUrls: [URL] = []
     ) {
         self.appTitle = appTitle
         self.rating = rating
         self.downloadCount = downloadCount
         self.priceText = priceText
         self.ctaText = ctaText
-        self.previewImageUrl = previewImageUrl
+        self.previewImageUrl = previewImageUrl ?? companion?.staticImageURL
         self.clickUrl = clickUrl
         self.skipOffsetSeconds = skipOffsetSeconds
+        self.companion = companion
+        self.companionClickTrackingUrls = companionClickTrackingUrls
+        self.companionViewTrackingUrls = companionViewTrackingUrls
     }
 }
 
@@ -39,5 +52,5 @@ enum VideoInterstitialDefaults {
     static let ctaText = "Install Now"
     static let previewImageUrl = URL(string: "https://www.gstatic.com/webp/gallery/3.jpg")
     static let clickUrl = URL(string: "https://example.com/clickthrough")
-    static let skipOffsetSeconds = 5
+    static let skipOffsetSeconds = 15
 }

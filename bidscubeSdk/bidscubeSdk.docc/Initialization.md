@@ -45,6 +45,7 @@ The parameterless initializer enables logging, uses `Constants.baseURL`, and ena
 | `videoPodContinueOnSlotError(_:)` | Continue pod after slot failure |
 | `videoPodShowCounter(_:)` | Show pod slot counter in UI |
 | `userId(_:)` | Publisher user id sent as `user_id` query param on ad requests |
+| `autoClose(_:)` | Fullscreen video auto-dismiss after completion/skip (default: `false`) |
 
 ## OpenRTB defaults
 
@@ -56,6 +57,7 @@ videoPodDurationValidationMode = .lenient
 videoPodSkipPolicy = .skipCurrentAndContinue
 videoPodContinueOnSlotError = true
 videoPodShowCounter = true
+autoClose = false
 ```
 
 Set `openRtbPodMetadataEnabled(false)` to skip OpenRTB pod logic while keeping legacy root `adm` and raw VAST XML support.

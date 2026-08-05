@@ -1,6 +1,6 @@
 # Installation
 
-Install **bidscubeSdk** version **1.2.6** using Swift Package Manager or CocoaPods.
+Install **bidscubeSdk** version **1.2.7** using Swift Package Manager or CocoaPods.
 
 ## Requirements
 
@@ -14,7 +14,7 @@ Add the package dependency:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/bidscube/bidscube-sdk-ios.git", from: "1.2.6")
+    .package(url: "https://github.com/bidscube/bidscube-sdk-ios.git", from: "1.2.7")
 ]
 ```
 
@@ -35,7 +35,7 @@ platform :ios, '13.0'
 use_frameworks!
 
 target 'YourApp' do
-  pod 'bidscubeSdk', '~> 1.2.6'
+  pod 'bidscubeSdk', '~> 1.2.7'
 end
 ```
 

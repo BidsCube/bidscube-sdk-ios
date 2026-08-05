@@ -84,7 +84,7 @@ See [openrtb-podded-video.md](openrtb-podded-video.md).
 |-------|------------|
 | `previewImageUrl` | `<Companion>…<StaticResource>URL</StaticResource>` |
 | `clickUrl` | `CompanionClickThrough` → else `VideoClicks/ClickThrough` |
-| `skipOffsetSeconds` | `<Linear skipoffset="HH:MM:SS">` — **only if companion exists** |
+| `skipOffsetSeconds` | `<Linear skipoffset="HH:MM:SS">` when present, else default **15s** |
 
 ### Duration parsing
 
@@ -104,8 +104,9 @@ hasPreviewEndCard = metadata.previewImageUrl != nil
 ```
 
 If nil:
-- `skipOverlay.hideOverlay()` for entire video
-- `finishVideoPhase` → `dismissInterstitial()` not `showEndCard()`
+- After video: `finishVideoPhase` → end card is **not** shown; session follows `autoClose` / manual-close policy
+
+Skip overlay is shown for **all** videos (default 15s countdown, or VAST `skipoffset`).
 
 ---
 
@@ -151,7 +152,6 @@ Set in `setupIMAIfNeeded`.
 |------|-----|------|
 | Countdown | `Skip in N` | Wide 108×36, monospaced digits |
 | Skip enabled | `Skip` | Wide |
-| End card close | `✕` | Compact 36×36 |
 | Close only | `✕` | Compact |
 
 Countdown uses `Timer.scheduledTimer` (1s interval).
@@ -166,12 +166,11 @@ Countdown uses `Timer.scheduledTimer` (1s interval).
 - Preview image: `metadata.previewImageUrl` only (loaded via URLSession)
 - Fallback default image used only in preview-only QA when testing layout without companion
 - CTA min height 56pt
-- Close overlay compact ✕ on preview container
+- No close button on end card
 
 Actions:
 - Preview tap → `onAdClicked` + open URL
 - Install Now → same
-- ✕ → `onAdClosed`
 
 ---
 

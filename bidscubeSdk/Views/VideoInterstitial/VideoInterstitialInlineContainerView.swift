@@ -55,6 +55,7 @@ final class VideoInterstitialInlineContainerView: UIView {
                     adTagUrl: payload.adTagUrl,
                     adsResponse: payload.adsResponse,
                     vastXmlForSkipParsing: payload.vastXml,
+                    autoClose: BidscubeSDK.resolvedAutoClose(),
                     isEmbedded: true,
                     callback: self.callback
                 )

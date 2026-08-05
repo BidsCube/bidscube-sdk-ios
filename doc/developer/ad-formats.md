@@ -76,8 +76,9 @@ How each ad format works inside the SDK.
 See [video-interstitial.md](video-interstitial.md).
 
 **UX rules:**
-- Companion in VAST → skip + end card.
-- No companion → no skip, close after video.
+- Skip countdown on all videos: default **15s**, or VAST `<Linear skipoffset>` when present.
+- Companion in VAST (`StaticResource` / `HTMLResource` / `IFrameResource`) → end card after video (no close button on end card).
+- No companion → after video: manual ✕ on last frame (`autoClose=false`) or immediate dismiss (`autoClose=true`).
 
 **Presentation:** Modal fullscreen or inline child VC.
 

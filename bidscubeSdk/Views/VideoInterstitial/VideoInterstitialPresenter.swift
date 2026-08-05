@@ -24,6 +24,7 @@ enum VideoInterstitialPresenter {
                         adTagUrl: payload.adTagUrl,
                         adsResponse: payload.adsResponse,
                         vastXmlForSkipParsing: payload.vastXml,
+                        autoClose: BidscubeSDK.resolvedAutoClose(),
                         callback: callback
                     )
                     viewController.present(interstitial, animated: true)
@@ -51,6 +52,7 @@ enum VideoInterstitialPresenter {
                         adTagUrl: payload.adTagUrl,
                         adsResponse: payload.adsResponse,
                         vastXmlForSkipParsing: payload.vastXml,
+                        autoClose: BidscubeSDK.resolvedAutoClose(),
                         callback: callback
                     )
                     navigationController.pushViewController(interstitial, animated: true)
@@ -76,6 +78,7 @@ enum VideoInterstitialPresenter {
                 metadata: metadata,
                 adsResponse: vast,
                 vastXmlForSkipParsing: vast,
+                autoClose: BidscubeSDK.resolvedAutoClose(),
                 callback: callback
             )
         case .adTagUrl(let url):
@@ -83,6 +86,7 @@ enum VideoInterstitialPresenter {
                 placementId: placementId,
                 metadata: metadata,
                 adTagUrl: url,
+                autoClose: BidscubeSDK.resolvedAutoClose(),
                 callback: callback
             )
         }

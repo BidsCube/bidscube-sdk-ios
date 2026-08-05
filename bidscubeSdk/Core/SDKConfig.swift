@@ -17,6 +17,8 @@ public final class SDKConfig {
     public let videoPodShowCounter: Bool
     /// Publisher user identifier sent as `user_id` on ad requests.
     public let userId: String?
+    /// When true, fullscreen video closes immediately after completion/skip without end card.
+    public let autoClose: Bool
 
     private init(enableLogging: Bool,
                  enableDebugMode: Bool,
@@ -31,7 +33,8 @@ public final class SDKConfig {
                  videoPodSkipPolicy: OpenRTBPodSkipPolicy,
                  videoPodContinueOnSlotError: Bool,
                  videoPodShowCounter: Bool,
-                 userId: String?
+                 userId: String?,
+                 autoClose: Bool
 ) {
         self.enableLogging = enableLogging
         self.enableDebugMode = enableDebugMode
@@ -47,6 +50,7 @@ public final class SDKConfig {
         self.videoPodContinueOnSlotError = videoPodContinueOnSlotError
         self.videoPodShowCounter = videoPodShowCounter
         self.userId = userId
+        self.autoClose = autoClose
     }
 
     public final class Builder {
@@ -64,6 +68,7 @@ public final class SDKConfig {
         private var videoPodContinueOnSlotError: Bool = true
         private var videoPodShowCounter: Bool = true
         private var userId: String? = nil
+        private var autoClose: Bool = false
 
         public init() {}
 
@@ -157,6 +162,13 @@ public final class SDKConfig {
             return self
         }
 
+        /// When `true`, fullscreen video dismisses immediately after completion/skip (no end card).
+        @discardableResult
+        public func autoClose(_ value: Bool) -> Builder {
+            self.autoClose = value
+            return self
+        }
+
         public func build() -> SDKConfig {
             SDKConfig(
                 enableLogging: enableLogging,
@@ -172,7 +184,8 @@ public final class SDKConfig {
                 videoPodSkipPolicy: videoPodSkipPolicy,
                 videoPodContinueOnSlotError: videoPodContinueOnSlotError,
                 videoPodShowCounter: videoPodShowCounter,
-                userId: userId
+                userId: userId,
+                autoClose: autoClose
             )
         }
     }

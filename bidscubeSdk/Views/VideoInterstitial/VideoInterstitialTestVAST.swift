@@ -9,7 +9,7 @@ enum VideoInterstitialTestVAST {
     static let sampleEndCardClick = "https://example.com/endcard-click"
     static let liveIMAAdTag = "https://pubads.g.doubleclick.net/gampad/ads?iu=/21775744923/external/single_ad_samples&sz=640x480&ciu_szs=300x250%2C728x90&gdfp_req=1&output=vast&unviewed_position_start=1&env=vp&correlator="
 
-    /// QA fixture: no Companion / StaticResource — video only, no skip, closes after playback.
+    /// QA fixture: no Companion / StaticResource — video only, default skip, closes after playback.
     static let qaWithoutPreview: String = """
     <VAST version="3.0">
       <Ad id="20">
@@ -181,6 +181,84 @@ enum VideoInterstitialTestVAST {
     """
 
     static let invalid: String = "<not-vast></not-vast>"
+
+    static let withHTMLCompanion: String = """
+    <VAST version="3.0">
+      <Ad>
+        <InLine>
+          <Creatives>
+            <Creative>
+              <Linear skipoffset="00:00:05">
+                <Duration>00:00:20</Duration>
+                <MediaFiles>
+                  <MediaFile delivery="progressive" type="video/mp4"><![CDATA[\(sampleMediaURL)]]></MediaFile>
+                </MediaFiles>
+              </Linear>
+              <CompanionAds>
+                <Companion width="640" height="360">
+                  <StaticResource creativeType="image/jpeg"><![CDATA[https://example.com/fallback.jpg]]></StaticResource>
+                  <HTMLResource><![CDATA[<html><body>mini-game</body></html>]]></HTMLResource>
+                </Companion>
+              </CompanionAds>
+            </Creative>
+          </Creatives>
+        </InLine>
+      </Ad>
+    </VAST>
+    """
+
+    static let withIFrameCompanion: String = """
+    <VAST version="3.0">
+      <Ad>
+        <InLine>
+          <Creatives>
+            <Creative>
+              <Linear skipoffset="00:00:05">
+                <Duration>00:00:20</Duration>
+                <MediaFiles>
+                  <MediaFile delivery="progressive" type="video/mp4"><![CDATA[\(sampleMediaURL)]]></MediaFile>
+                </MediaFiles>
+              </Linear>
+              <CompanionAds>
+                <Companion width="640" height="360">
+                  <IFrameResource><![CDATA[https://example.com/companion-frame]]></IFrameResource>
+                </Companion>
+              </CompanionAds>
+            </Creative>
+          </Creatives>
+        </InLine>
+      </Ad>
+    </VAST>
+    """
+
+    static let withCompanionTracking: String = """
+    <VAST version="3.0">
+      <Ad>
+        <InLine>
+          <Creatives>
+            <Creative>
+              <Linear skipoffset="00:00:05">
+                <Duration>00:00:20</Duration>
+                <MediaFiles>
+                  <MediaFile delivery="progressive" type="video/mp4"><![CDATA[\(sampleMediaURL)]]></MediaFile>
+                </MediaFiles>
+              </Linear>
+              <CompanionAds>
+                <Companion width="640" height="360">
+                  <StaticResource creativeType="image/jpeg"><![CDATA[\(sampleCompanionImage)]]></StaticResource>
+                  <CompanionClickThrough><![CDATA[\(sampleEndCardClick)]]></CompanionClickThrough>
+                  <CompanionClickTracking><![CDATA[https://example.com/companion-click-track]]></CompanionClickTracking>
+                  <TrackingEvents>
+                    <Tracking event="creativeView"><![CDATA[https://example.com/companion-view-track]]></Tracking>
+                  </TrackingEvents>
+                </Companion>
+              </CompanionAds>
+            </Creative>
+          </Creatives>
+        </InLine>
+      </Ad>
+    </VAST>
+    """
 
     static let nonSkippable: String = """
     <VAST version="3.0">

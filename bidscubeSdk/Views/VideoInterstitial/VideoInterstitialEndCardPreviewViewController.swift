@@ -34,7 +34,6 @@ final class VideoInterstitialEndCardPreviewViewController: UIViewController {
         endCard.translatesAutoresizingMaskIntoConstraints = false
         endCard.onPreviewTapped = { [weak self] in self?.openLandingPage() }
         endCard.onCTATapped = { [weak self] in self?.openLandingPage() }
-        endCard.onCloseTapped = { [weak self] in self?.dismissPreview() }
 
         view.addSubview(endCard)
         NSLayoutConstraint.activate([

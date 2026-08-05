@@ -1,24 +1,28 @@
 import UIKit
+import WebKit
 
 final class VideoInterstitialEndCardView: UIView {
 
     var onPreviewTapped: (() -> Void)?
     var onCTATapped: (() -> Void)?
-    var onCloseTapped: (() -> Void)?
 
+    private let metadata: VideoInterstitialMetadata
     private let previewContainer = UIView()
     private let previewImageView = UIImageView()
-    private let closeOverlay = VideoInterstitialOverlayView()
+    private var webView: WKWebView?
     private let titleLabel = UILabel()
     private let starsStack = UIStackView()
     private let downloadsLabel = UILabel()
     private let priceCaptionLabel = UILabel()
     private let priceValueLabel = UILabel()
     private let ctaButton = UIButton(type: .system)
+    private var viewTrackingFired = false
 
     init(metadata: VideoInterstitialMetadata) {
+        self.metadata = metadata
         super.init(frame: .zero)
         setupLayout(metadata: metadata)
+        fireViewTrackingIfNeeded()
     }
 
     required init?(coder: NSCoder) {
@@ -35,20 +39,16 @@ final class VideoInterstitialEndCardView: UIView {
         previewContainer.setContentHuggingPriority(.defaultLow, for: .vertical)
         previewContainer.setContentCompressionResistancePriority(.defaultLow, for: .vertical)
 
-        previewImageView.translatesAutoresizingMaskIntoConstraints = false
-        previewImageView.contentMode = .scaleAspectFill
-        previewImageView.clipsToBounds = true
-        previewImageView.isUserInteractionEnabled = true
-        previewImageView.backgroundColor = previewContainer.backgroundColor
-        previewContainer.addSubview(previewImageView)
-
-        closeOverlay.translatesAutoresizingMaskIntoConstraints = false
-        closeOverlay.showEndCardClose()
-        closeOverlay.onCloseTapped = { [weak self] in self?.onCloseTapped?() }
-        previewContainer.addSubview(closeOverlay)
-
-        let previewTap = UITapGestureRecognizer(target: self, action: #selector(previewTapped))
-        previewImageView.addGestureRecognizer(previewTap)
+        switch metadata.companion {
+        case .html(let html):
+            configureInteractiveCompanionWebView()
+            webView?.loadHTMLString(html, baseURL: nil)
+        case .iframe(let url):
+            configureInteractiveCompanionWebView()
+            webView?.load(URLRequest(url: url))
+        case .staticImage, .none:
+            configureStaticCompanionPreview(metadata: metadata)
+        }
 
         titleLabel.text = metadata.appTitle
         titleLabel.font = UIFont.boldSystemFont(ofSize: 18)
@@ -75,21 +75,15 @@ final class VideoInterstitialEndCardView: UIView {
         ctaButton.backgroundColor = UIColor(red: 0x00 / 255.0, green: 0x7A / 255.0, blue: 0xFF / 255.0, alpha: 1)
         ctaButton.layer.cornerRadius = 28
         ctaButton.contentEdgeInsets = UIEdgeInsets(top: 18, left: 36, bottom: 18, right: 36)
-        ctaButton.layer.shadowColor = UIColor.black.cgColor
-        ctaButton.layer.shadowOpacity = 0.15
-        ctaButton.layer.shadowOffset = CGSize(width: 0, height: 2)
-        ctaButton.layer.shadowRadius = 4
         ctaButton.addTarget(self, action: #selector(ctaTapped), for: .touchUpInside)
 
         let infoStack = UIStackView(arrangedSubviews: [titleLabel, starsStack, downloadsLabel])
         infoStack.axis = .vertical
         infoStack.spacing = 4
-        infoStack.setCustomSpacing(4, after: starsStack)
 
         let priceStack = UIStackView(arrangedSubviews: [priceCaptionLabel, priceValueLabel])
         priceStack.axis = .vertical
         priceStack.spacing = 2
-        priceStack.alignment = .leading
 
         let bottomRow = UIStackView(arrangedSubviews: [priceStack, ctaButton])
         bottomRow.axis = .horizontal
@@ -110,18 +104,49 @@ final class VideoInterstitialEndCardView: UIView {
             rootStack.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -20),
             rootStack.bottomAnchor.constraint(equalTo: safeAreaLayoutGuide.bottomAnchor, constant: -16),
 
-            previewImageView.topAnchor.constraint(equalTo: previewContainer.topAnchor),
-            previewImageView.leadingAnchor.constraint(equalTo: previewContainer.leadingAnchor),
-            previewImageView.trailingAnchor.constraint(equalTo: previewContainer.trailingAnchor),
-            previewImageView.bottomAnchor.constraint(equalTo: previewContainer.bottomAnchor),
-
-            closeOverlay.topAnchor.constraint(equalTo: previewContainer.topAnchor, constant: 14),
-            closeOverlay.trailingAnchor.constraint(equalTo: previewContainer.trailingAnchor, constant: -14),
-
             ctaButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 56)
         ])
 
+        if metadata.companion?.isInteractive == true {
+            infoStack.isHidden = true
+            bottomRow.isHidden = true
+        }
+    }
+
+    private func configureStaticCompanionPreview(metadata: VideoInterstitialMetadata) {
+        previewImageView.translatesAutoresizingMaskIntoConstraints = false
+        previewImageView.contentMode = .scaleAspectFill
+        previewImageView.clipsToBounds = true
+        previewImageView.isUserInteractionEnabled = true
+        previewImageView.backgroundColor = previewContainer.backgroundColor
+        previewContainer.addSubview(previewImageView)
+
+        NSLayoutConstraint.activate([
+            previewImageView.topAnchor.constraint(equalTo: previewContainer.topAnchor),
+            previewImageView.leadingAnchor.constraint(equalTo: previewContainer.leadingAnchor),
+            previewImageView.trailingAnchor.constraint(equalTo: previewContainer.trailingAnchor),
+            previewImageView.bottomAnchor.constraint(equalTo: previewContainer.bottomAnchor)
+        ])
+
+        let previewTap = UITapGestureRecognizer(target: self, action: #selector(previewTapped))
+        previewImageView.addGestureRecognizer(previewTap)
         loadPreviewImage(from: metadata.previewImageUrl ?? VideoInterstitialDefaults.previewImageUrl)
+    }
+
+    private func configureInteractiveCompanionWebView() {
+        let configuration = WKWebViewConfiguration()
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        webView.translatesAutoresizingMaskIntoConstraints = false
+        webView.isUserInteractionEnabled = true
+        webView.navigationDelegate = self
+        previewContainer.addSubview(webView)
+        NSLayoutConstraint.activate([
+            webView.topAnchor.constraint(equalTo: previewContainer.topAnchor),
+            webView.leadingAnchor.constraint(equalTo: previewContainer.leadingAnchor),
+            webView.trailingAnchor.constraint(equalTo: previewContainer.trailingAnchor),
+            webView.bottomAnchor.constraint(equalTo: previewContainer.bottomAnchor)
+        ])
+        self.webView = webView
     }
 
     private func configureStars(rating: Double) {
@@ -156,11 +181,36 @@ final class VideoInterstitialEndCardView: UIView {
         }.resume()
     }
 
+    private func fireViewTrackingIfNeeded() {
+        guard !viewTrackingFired else { return }
+        viewTrackingFired = true
+        CompanionTrackingService.fire(urls: metadata.companionViewTrackingUrls)
+    }
+
+    private func fireClickTracking() {
+        CompanionTrackingService.fire(urls: metadata.companionClickTrackingUrls)
+    }
+
     @objc private func previewTapped() {
+        fireClickTracking()
         onPreviewTapped?()
     }
 
     @objc private func ctaTapped() {
+        fireClickTracking()
         onCTATapped?()
+    }
+}
+
+extension VideoInterstitialEndCardView: WKNavigationDelegate {
+    func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+        if navigationAction.navigationType == .linkActivated, let url = navigationAction.request.url {
+            fireClickTracking()
+            onPreviewTapped?()
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+            decisionHandler(.cancel)
+            return
+        }
+        decisionHandler(.allow)
     }
 }
