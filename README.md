@@ -2,7 +2,7 @@
 
 Bidscube iOS SDK is a lightweight ad SDK for displaying image, banner, native, and video ads on iOS.
 
-**Current version:** `1.2.7` · **Package:** `bidscubeSdk` · **Minimum iOS:** 13.0
+**Current version:** `1.2.8` · **Package:** `bidscubeSdk` · **Minimum iOS:** 13.0
 
 In-repo documentation: `bidscubeSdk/bidscubeSdk.docc/` (DocC) and `doc/` (developer guides).
 
@@ -26,15 +26,15 @@ The SDK uses the existing legacy GET ad request flow. OpenRTB support is respons
 - CocoaPods 1.10.0+ or Swift Package Manager
 
 ### AppLovin MAX mediation
-**Versions are separate:** the BidsCube iOS library is **`bidscubeSdk`** (e.g. **1.2.7**). The AppLovin pod **`AppLovinMediationBidscubeAdapter`** has its **own** version (e.g. **1.0.3**) and declares `bidscubeSdk ~> 1.2` — CocoaPods installs **bidscubeSdk** transitively; you do **not** add `pod 'bidscubeSdk'` when you already use the adapter. Also add **AppLovinSDK** (≥ 13.0). Deployment target iOS 13.0+.
+**Versions are separate:** the BidsCube iOS library is **`bidscubeSdk`** (e.g. **1.2.8**). The AppLovin pod **`AppLovinMediationBidscubeAdapter`** has its **own** version (e.g. **1.0.3**) and declares `bidscubeSdk ~> 1.2` — CocoaPods installs **bidscubeSdk** transitively; you do **not** add `pod 'bidscubeSdk'` when you already use the adapter. Also add **AppLovinSDK** (≥ 13.0). Deployment target iOS 13.0+.
 
 ## Installation
 ### Swift Package Manager (recommended)
 1. File → **Add Package Dependencies** → `https://github.com/bidscube/bidscube-sdk-ios.git`
-2. Pick BidsCube library version **1.2.7** (or `from: "1.2.7"` in `Package.swift`)
+2. Pick BidsCube library version **1.2.8** (or `from: "1.2.8"` in `Package.swift`)
 ```swift
 dependencies: [
-    .package(url: "https://github.com/bidscube/bidscube-sdk-ios.git", from: "1.2.7")
+    .package(url: "https://github.com/bidscube/bidscube-sdk-ios.git", from: "1.2.8")
 ]
 ```
 
@@ -44,13 +44,13 @@ platform :ios, '13.0'
 use_frameworks!
 
 target 'YourApp' do
-  pod 'bidscubeSdk', '~> 1.2.7'
+  pod 'bidscubeSdk', '~> 1.2.8'
 end
 ```
 Run `pod install`.
 
 ### CocoaPods + AppLovin MAX (example)
-Adapter pod version (e.g. **1.0.3**) ≠ `bidscubeSdk` version (**1.2.7**). Only adapter + AppLovinSDK; `bidscubeSdk` comes transitively.
+Adapter pod version (e.g. **1.0.3**) ≠ `bidscubeSdk` version (**1.2.8**). Only adapter + AppLovinSDK; `bidscubeSdk` comes transitively.
 
 ```ruby
 platform :ios, '13.0'
@@ -372,6 +372,13 @@ let config = SDKConfig.Builder()
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
 ## Changelog
+
+### Version 1.2.8
+- **Rewarded close confirm:** leaving a rewarded video before completion shows *Leave video?* — leave forfeits `onUserRewarded`; keep watching resumes playback.
+- **Ad view callbacks:** `getBannerAdView` / `getImageAdView` / `getNativeAdView` fire `onAdLoaded` / `onAdDisplayed` after content is ready (or `onAdFailed` on error), not after a fixed 1s delay.
+- **Parsers & HTTP:** native JSON, ADM markup, and click-URL parsing extracted for tests; ad requests go through `HTTPClient` / `SDKServices`.
+- **Logging:** `SDKLogger` delegates to `Logger`.
+- **QA:** publisher CTV samples (interstitial 15s skip / rewarded leave-confirm) in `testApp-ios` and Apple TV `testApp-tvos`.
 
 ### Version 1.2.7
 - **`autoClose` config:** `SDKConfig.Builder().autoClose(_:)` (default `false`) — when `true`, fullscreen video interstitial dismisses immediately after completion/skip without end card.

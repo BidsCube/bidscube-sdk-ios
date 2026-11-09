@@ -85,7 +85,7 @@ Current limitation: composer uses the first URL slot and logs a warning. Prefer 
 
 ### `onAdLoaded` before content visible
 
-- **By design** for `getBannerAdView` / `getImageAdView` / `getNativeAdView` (1s delay).
+- `getBannerAdView` / `getImageAdView` / `getNativeAdView` fire `onAdLoaded` / `onAdDisplayed` after the view successfully loads markup (or `onAdFailed` on network/parse error). There is no fixed 1s delay.
 
 ### No `onUserRewarded`
 

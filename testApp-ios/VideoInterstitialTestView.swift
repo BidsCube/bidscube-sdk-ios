@@ -3,6 +3,7 @@ import bidscubeSdk
 
 struct VideoInterstitialTestView: View {
     private let delegate = TestAdDelegate()
+    @State private var selectedSample = QaBidrTestVideos.samples[0]
 
     var body: some View {
         ScrollView {
@@ -10,6 +11,36 @@ struct VideoInterstitialTestView: View {
                 Text("Video Interstitial Tests")
                     .font(.headline)
                     .padding(.top)
+
+                Group {
+                    Text("Publisher CTV — interstitial / rewarded")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Picker("Sample", selection: $selectedSample) {
+                        ForEach(QaBidrTestVideos.samples) { sample in
+                            Text(sample.label).tag(sample)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    qaButton(
+                        title: "Interstitial · \(selectedSample.label)",
+                        subtitle: "Skip after 15s · VideoInterstitial player",
+                        color: .red
+                    ) {
+                        presentInterstitial(vast: QaBidrTestVideos.interstitialVast(selectedSample))
+                    }
+
+                    qaButton(
+                        title: "Rewarded · \(selectedSample.label)",
+                        subtitle: "No skip · reward after COMPLETE",
+                        color: .purple
+                    ) {
+                        presentRewarded(vast: QaBidrTestVideos.rewardedVast(selectedSample))
+                    }
+                }
 
                 Group {
                     Text("QA — Preview Fallback")
@@ -102,8 +133,22 @@ struct VideoInterstitialTestView: View {
     }
 
     private func present(vast: String) {
+        presentInterstitial(vast: vast)
+    }
+
+    private func presentInterstitial(vast: String) {
         guard let host = presenter() else { return }
         BidscubeSDK.presentTestVideoInterstitial(from: host, vastXML: vast, callback: delegate)
+    }
+
+    private func presentRewarded(vast: String) {
+        guard let host = presenter() else { return }
+        let rewarded = TestRewardedHostViewController(
+            placementId: "qa-rewarded-\(selectedSample.id)",
+            vastXML: vast,
+            callback: delegate
+        )
+        host.present(rewarded, animated: true)
     }
 
     private func presentEndCardPreview(vast: String) {

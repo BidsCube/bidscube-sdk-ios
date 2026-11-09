@@ -115,8 +115,37 @@ public final class IMAVideoAdHandler: UIView {
     }
 
     private var isUserDismissalRunning = false
-    
+    private var isLeavePromptVisible = false
+
     private func userInitiatedDismiss(completion: (() -> Void)? = nil) {
+        if videoAdFormat == .rewarded && !hasCompleted && !hasRewarded {
+            presentRewardedLeavePrompt(completion: completion)
+            return
+        }
+        performUserDismiss(completion: completion)
+    }
+
+    private func presentRewardedLeavePrompt(completion: (() -> Void)?) {
+        guard !isLeavePromptVisible else {
+            completion?()
+            return
+        }
+        guard let host = findViewController() else {
+            performUserDismiss(completion: completion)
+            return
+        }
+        isLeavePromptVisible = true
+        adsManager?.pause()
+        RewardedClosePrompt.present(from: host, onLeave: { [weak self] in
+            self?.isLeavePromptVisible = false
+            self?.performUserDismiss(completion: completion)
+        }, onStay: { [weak self] in
+            self?.isLeavePromptVisible = false
+            self?.adsManager?.resume()
+        })
+    }
+
+    private func performUserDismiss(completion: (() -> Void)? = nil) {
         guard !isUserDismissalRunning else {
             completion?()
             return

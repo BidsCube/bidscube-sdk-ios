@@ -195,6 +195,8 @@ public enum NetworkError: Error, LocalizedError {
 
 // MARK: - Singleton
 
+extension NetworkManager: HTTPClient {}
+
 extension NetworkManager {
     /// Shared instance for common network operations
     public static let shared = NetworkManager()

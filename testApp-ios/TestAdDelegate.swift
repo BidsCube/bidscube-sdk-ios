@@ -46,6 +46,10 @@ final class TestAdDelegate: AdCallback, ConsentCallback {
         print("[TestAdDelegate] end card shown: \(placementId)")
     }
 
+    func onUserRewarded(_ placementId: String) {
+        print("[TestAdDelegate] user rewarded: \(placementId)")
+    }
+
     func onConsentInfoUpdated() {}
     func onConsentInfoUpdateFailed(_ error: Error) {}
     func onConsentFormShown() {}

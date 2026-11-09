@@ -225,7 +225,7 @@ public final class BidscubeSDK {
         )
     }
     public static func showImageAd(_ placementId: String, _ callback: AdCallback?) {
-        print("showImageAd called with placementId: \(placementId)")
+        Logger.info("showImageAd called with placementId: \(placementId)")
         callback?.onAdLoading(placementId)
         
         // Build POST URL and request body
@@ -240,12 +240,12 @@ public final class BidscubeSDK {
             includeSKAdNetworks: includeSKAdNetworks,
             userId: configuration?.userId
         ) else {
-            print("Failed to build URL for placementId: \(placementId)")
+            Logger.error("Failed to build URL for placementId: \(placementId)")
             callback?.onAdFailed(placementId, errorCode: Constants.ErrorCodes.invalidURL, errorMessage: Constants.ErrorMessages.failedToBuildURL)
             return
         }
         
-        NetworkManager.shared.get(url: url) { result in
+        SDKServices.httpClient.get(url: url) { result in
             switch result {
             case .success(let data):
                 guard let htmlContent = String(data: data, encoding: .utf8) else {
@@ -273,19 +273,19 @@ public final class BidscubeSDK {
                         
                         // Process SKAdNetwork response if present
                         if let skadnetworkData = json["skadnetwork"] as? [String: Any] {
-                            print("BidscubeSDK: Found SKAdNetwork data in response")
+                            Logger.info("BidscubeSDK: Found SKAdNetwork data in response")
                             if let skadnetworkResponse = SKAdNetworkManager.parseSKAdNetworkResponse(from: skadnetworkData) {
-                                print("BidscubeSDK: Successfully parsed SKAdNetwork response")
+                                Logger.info("BidscubeSDK: Successfully parsed SKAdNetwork response")
                                 SKAdNetworkManager.processSKAdNetworkResponse(skadnetworkResponse)
                             } else {
-                                print("BidscubeSDK: Failed to parse SKAdNetwork response")
+                                Logger.error("BidscubeSDK: Failed to parse SKAdNetwork response")
                             }
                         } else {
-                            print("BidscubeSDK: No SKAdNetwork data in response")
+                            Logger.debug("BidscubeSDK: No SKAdNetwork data in response")
                         }
                     }
                 } catch {
-                    print("BidscubeSDK: Error parsing JSON response: \(error)")
+                    Logger.error("BidscubeSDK: Error parsing JSON response: \(error)")
                     self.responseAdPosition = .unknown
                 }
                 
@@ -302,7 +302,6 @@ public final class BidscubeSDK {
     }
 
     public static func getImageAdView(_ placementId: String, _ callback: AdCallback?) -> UIView {
-        print("🚀 DEBUG: getImageAdView called for placement: \(placementId)")
         Logger.info("getImageAdView called for placement: \(placementId)")
         
         
@@ -331,13 +330,6 @@ public final class BidscubeSDK {
         } else if let bannerAdView = view as? BannerAdView {
             bannerAdView.setPlacementInfo(placementId, callback: callback)
             bannerAdView.loadAdFromURL(url)
-        }
-        
-        
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            self.responseAdPosition = .unknown
-            callback?.onAdLoaded(placementId)
-            callback?.onAdDisplayed(placementId)
         }
         
         return view
@@ -425,7 +417,7 @@ public final class BidscubeSDK {
             return
         }
         
-        NetworkManager.shared.get(url: url) { result in
+        SDKServices.httpClient.get(url: url) { result in
             switch result {
             case .success(let data):
                 guard let content = String(data: data, encoding: .utf8) else {
@@ -452,19 +444,19 @@ public final class BidscubeSDK {
                         
                         // Process SKAdNetwork response if present
                         if let skadnetworkData = json["skadnetwork"] as? [String: Any] {
-                            print("🔍 BidscubeSDK: Found SKAdNetwork data in video response")
+                            Logger.info("BidscubeSDK: Found SKAdNetwork data in video response")
                             if let skadnetworkResponse = SKAdNetworkManager.parseSKAdNetworkResponse(from: skadnetworkData) {
-                                print("BidscubeSDK: Successfully parsed SKAdNetwork response")
+                                Logger.info("BidscubeSDK: Successfully parsed SKAdNetwork response")
                                 SKAdNetworkManager.processSKAdNetworkResponse(skadnetworkResponse)
                             } else {
-                                print("BidscubeSDK: Failed to parse SKAdNetwork response")
+                                Logger.error("BidscubeSDK: Failed to parse SKAdNetwork response")
                             }
                         } else {
-                            print("ℹ️ BidscubeSDK: No SKAdNetwork data in video response")
+                            Logger.debug("BidscubeSDK: No SKAdNetwork data in video response")
                         }
                     }
                 } catch {
-                    print("❌ BidscubeSDK: Error parsing video JSON response: \(error)")
+                    Logger.error("BidscubeSDK: Error parsing video JSON response: \(error)")
                     self.responseAdPosition = .unknown
                 }
                 
@@ -494,13 +486,6 @@ public final class BidscubeSDK {
         
         view.setPlacementInfo(placementId, callback: callback)
         view.loadNativeAdFromURL(url)
-        
-        
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            self.responseAdPosition = .unknown
-            callback?.onAdLoaded(placementId)
-            callback?.onAdDisplayed(placementId)
-        }
         
         return view
     }
@@ -627,13 +612,6 @@ public final class BidscubeSDK {
         bannerView.setPlacementInfo(placementId, callback: callback)
         bannerView.loadAdFromURL(url)
         
-        
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            self.responseAdPosition = position
-            callback?.onAdLoaded(placementId)
-            callback?.onAdDisplayed(placementId)
-        }
-        
         return bannerView
     }
     
@@ -692,13 +670,6 @@ public final class BidscubeSDK {
         
         bannerView.setPlacementInfo(placementId, callback: callback)
         bannerView.loadAdFromURL(url)
-        
-        
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-            self.responseAdPosition = position
-            callback?.onAdLoaded(placementId)
-            callback?.onAdDisplayed(placementId)
-        }
         
         return bannerView
     }

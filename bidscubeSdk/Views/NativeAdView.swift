@@ -153,7 +153,7 @@ public final class NativeAdView: UIView {
         }
         """
         
-        print("NativeAdView: Testing with example response")
+        Logger.info("NativeAdView: Testing with example response")
         loadNativeAdContent(exampleResponse)
     }
     
@@ -162,8 +162,8 @@ public final class NativeAdView: UIView {
         {"native":{"ver":"1.1","assets":[{"id":2,"title":{"text":"High Performance Wall Cutter Concrete Cutter Semi-Automatic Wall Cutter"}},{"id":6,"data":{"value":"$795.00"}},{"id":1,"data":{"value":"source now"}},{"id":4,"img":{"url":"https:
         """
         
-        print("NativeAdView: Testing with direct ADM (Android-style)")
-        parseAdmField(directAdm)
+        Logger.info("NativeAdView: Testing with direct ADM (Android-style)")
+        loadNativeAdContent(directAdm)
     }
     
     public func testWithDirectNativeAdJSON() {
@@ -171,179 +171,59 @@ public final class NativeAdView: UIView {
         {"native":{"ver":"1.1","assets":[{"id":2,"title":{"text":"High Performance Wall Cutter Concrete Cutter Semi-Automatic Wall Cutter"}},{"id":6,"data":{"value":"$795.00"}},{"id":1,"data":{"value":"source now"}},{"id":4,"img":{"url":"https:
         """
         
-        print("NativeAdView: Testing with direct native ad JSON")
+        Logger.info("NativeAdView: Testing with direct native ad JSON")
         loadNativeAdContent(directNativeAdJSON)
     }
     
     public func loadNativeAdContent(_ jsonString: String) {
-        print("NativeAdView: Loading native ad content from JSON string")
-        print("NativeAdView: JSON content: \(jsonString)")
-        
+        Logger.info("NativeAdView: Loading native ad content from JSON string")
         loadingLabel.isHidden = false
-        
-        do {
-            let data = jsonString.data(using: .utf8) ?? Data()
-            print("NativeAdView: JSON data size: \(data.count) bytes")
-            
-            if let outerJson = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-               let admString = outerJson["adm"] as? String {
-                print("NativeAdView: Found adm field in outer JSON")
-                print("NativeAdView: ADM content: \(admString)")
-                
-                parseAdmField(admString)
-                
-            } else {
-                print("NativeAdView: No adm field found, trying direct parsing")
-                parseAdmField(jsonString)
-            }
-            
-        } catch {
-            print("NativeAdView: Error parsing native ad JSON: \(error)")
-            print("NativeAdView: JSON string was: \(jsonString)")
-            loadingLabel.text = "Error loading ad"
-        }
-    }
-    
-    private func parseAdmField(_ admString: String) {
-        print("NativeAdView: Parsing ADM field: \(String(admString.prefix(100)))...")
-        
-        guard let admData = admString.data(using: .utf8) else {
-            print("NativeAdView: Failed to convert ADM string to data")
-            loadingLabel.text = "Error: Invalid ADM data"
+
+        guard let parsed = NativeAdParser.parse(jsonString) else {
+            failLoad(message: "Error loading ad", code: Constants.ErrorCodes.parsingError)
             return
         }
-        
-        do {
-            guard let admJson = try JSONSerialization.jsonObject(with: admData) as? [String: Any] else {
-                print("NativeAdView: ADM is not a valid JSON object")
-                loadingLabel.text = "Error: Invalid ADM JSON"
-                return
-            }
-            
-            print("NativeAdView: Successfully parsed ADM JSON")
-            
-            guard let nativeJson = admJson["native"] as? [String: Any] else {
-                print("NativeAdView: ADM does not contain native ad data")
-                loadingLabel.text = "Error: No native data"
-                return
-            }
-            
-            print("NativeAdView: Found native object with keys: \(Array(nativeJson.keys))")
-            
-            if let version = nativeJson["ver"] as? String {
-                print("NativeAdView: Native ad version: \(version)")
-            }
-            
-            if let assetsArray = nativeJson["assets"] as? [[String: Any]] {
-                print("NativeAdView: Parsing \(assetsArray.count) assets")
-                parseAssets(assetsArray)
-            } else {
-                print("NativeAdView: No assets found")
-            }
-            
-            if let linkDict = nativeJson["link"] as? [String: Any] {
-                parseLink(linkDict)
-            }
-            
-            if let imptrackers = nativeJson["imptrackers"] as? [String] {
-                print("NativeAdView: Found \(imptrackers.count) impression trackers")
-                updateImpressionTrackers(imptrackers)
-            }
-            
-            if let eventtrackers = nativeJson["eventtrackers"] as? [[String: Any]] {
-                print("NativeAdView: Found \(eventtrackers.count) event trackers")
-            }
 
-            isNativeContentLoaded = true
-            fireImpressionTrackersIfNeeded()
-            
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                self.loadingLabel.isHidden = true
-            }
-            
-        } catch {
-            print("NativeAdView: Failed to parse native ad from ADM: \(error)")
-            loadingLabel.text = "Error parsing ADM"
-        }
+        applyParsedNativeAd(parsed)
     }
-    
-    private func parseAssets(_ assetsArray: [[String: Any]]) {
-        print("NativeAdView: Parsing \(assetsArray.count) assets")
-        
-        for (index, assetDict) in assetsArray.enumerated() {
-            print("NativeAdView: Parsing asset \(index) with keys: \(Array(assetDict.keys))")
-            
-            guard let assetId = assetDict["id"] as? Int else {
-                print("NativeAdView: Asset \(index) has no ID")
-                continue
-            }
-            
-            print("NativeAdView: Asset \(index) ID: \(assetId)")
-            
-            if let titleDict = assetDict["title"] as? [String: Any],
-               let titleText = titleDict["text"] as? String {
-                print("NativeAdView: Asset \(index) title: \(titleText)")
-                if assetId == 2 { 
-                    titleLabel.text = titleText
-                    print("NativeAdView: Set title: \(titleText)")
-                }
-            }
-            
-            if let imgDict = assetDict["img"] as? [String: Any],
-               let imageUrl = imgDict["url"] as? String {
-                let width = imgDict["w"] as? Int ?? 0
-                let height = imgDict["h"] as? Int ?? 0
-                print("NativeAdView: Asset \(index) image: \(imageUrl) (\(width)x\(height))")
-                
-                if assetId == 4 { 
-                    print("NativeAdView: Found main image asset (ID: 4): \(imageUrl)")
-                    loadImage(from: imageUrl, into: adImageView)
-                } else if assetId == 3 { 
-                    print("NativeAdView: Found icon image asset (ID: 3): \(imageUrl)")
-                    loadImage(from: imageUrl, into: iconImageView)
-                    iconImageView.isHidden = false
-                }
-            }
-            
-            if let dataDict = assetDict["data"] as? [String: Any],
-               let dataValue = dataDict["value"] as? String {
-                print("NativeAdView: Asset \(index) data: \(dataValue)")
-                
-                if assetId == 6 { 
-                    priceLabel.text = dataValue
-                    print("NativeAdView: Set price: \(dataValue)")
-                } else if assetId == 1 { 
-                    ctaButton.setTitle(dataValue, for: .normal)
-                    print("NativeAdView: Set CTA text: \(dataValue)")
-                }
-            }
+
+    private func applyParsedNativeAd(_ parsed: NativeAdParseResult) {
+        if let title = parsed.title {
+            titleLabel.text = title
         }
-        
-        print("NativeAdView: Successfully parsed \(assetsArray.count) assets")
+        if let price = parsed.price {
+            priceLabel.text = price
+        }
+        if let cta = parsed.cta {
+            ctaButton.setTitle(cta, for: .normal)
+        }
+        clickURL = parsed.clickURL
+        impressionTrackerURLs = parsed.impressionTrackers.compactMap { URL(string: $0) }
+
+        if let mainImageURL = parsed.mainImageURL {
+            loadImage(from: mainImageURL, into: adImageView)
+        }
+        if let iconURL = parsed.iconURL {
+            loadImage(from: iconURL, into: iconImageView)
+            iconImageView.isHidden = false
+        }
+
+        isNativeContentLoaded = true
+        fireImpressionTrackersIfNeeded()
+        loadingLabel.isHidden = true
+        callback?.onAdLoaded(placementId)
+        callback?.onAdDisplayed(placementId)
     }
-    
-    private func parseLink(_ linkDict: [String: Any]) {
-        if let url = linkDict["url"] as? String {
-            self.clickURL = url
-            print("NativeAdView: Extracted click URL: \(url)")
-        }
-        
-        if let clicktrackers = linkDict["clicktrackers"] as? [String] {
-            print("NativeAdView: Found \(clicktrackers.count) click trackers")
-        }
+
+    private func failLoad(message: String, code: Int = Constants.ErrorCodes.networkError) {
+        loadingLabel.text = message
+        callback?.onAdFailed(placementId, errorCode: code, errorMessage: message)
     }
 
     private func resetImpressionTrackingState() {
         impressionTrackerURLs.removeAll()
         isNativeContentLoaded = false
         hasFiredImpressionTrackers = false
-    }
-
-    private func updateImpressionTrackers(_ trackers: [String]) {
-        impressionTrackerURLs = trackers.compactMap { tracker in
-            let decodedTracker = decodeEscapedString(tracker)
-            return URL(string: decodedTracker)
-        }
     }
 
     private func fireImpressionTrackersIfNeeded() {
@@ -354,176 +234,75 @@ public final class NativeAdView: UIView {
         hasFiredImpressionTrackers = true
 
         guard !impressionTrackerURLs.isEmpty else {
-            print("NativeAdView: No impression trackers to fire")
+            Logger.info("NativeAdView: No impression trackers to fire")
             return
         }
 
-        print("NativeAdView: Firing \(impressionTrackerURLs.count) impression trackers")
+        Logger.info("NativeAdView: Firing \(impressionTrackerURLs.count) impression trackers")
         for trackerURL in impressionTrackerURLs {
-            var request = URLRequest(url: trackerURL)
-            request.httpMethod = "GET"
-            request.cachePolicy = .reloadIgnoringLocalCacheData
-            request.timeoutInterval = 10
-
-            URLSession.shared.dataTask(with: request) { _, response, error in
-                if let error = error {
-                    print("NativeAdView: Impression tracker failed: \(trackerURL.absoluteString), error: \(error.localizedDescription)")
-                    return
+            SDKServices.httpClient.get(url: trackerURL) { result in
+                switch result {
+                case .success:
+                    Logger.info("NativeAdView: Impression tracker fired: \(trackerURL.absoluteString)")
+                case .failure(let error):
+                    Logger.error("NativeAdView: Impression tracker failed: \(trackerURL.absoluteString), error: \(error.localizedDescription)")
                 }
-
-                let statusCode = (response as? HTTPURLResponse)?.statusCode ?? -1
-                print("NativeAdView: Impression tracker fired: \(trackerURL.absoluteString), status: \(statusCode)")
-            }.resume()
+            }
         }
     }
-    
+
     public func loadNativeAdFromURL(_ url: URL) {
         resetImpressionTrackingState()
         loadingLabel.isHidden = false
         loadingLabel.text = "Loading Native Ad..."
-        
-        print("NativeAdView: Making HTTP request to: \(url.absoluteString)")
-        
-        URLSession.shared.dataTask(with: url) { [weak self] data, response, error in
-            DispatchQueue.main.async {
-                guard let self = self else { return }
-                
-                if let error = error {
-                    print("NativeAdView: Network error: \(error.localizedDescription)")
-                    self.loadingLabel.text = "Error: \(error.localizedDescription)"
+        Logger.info("NativeAdView: Making HTTP request to: \(url.absoluteString)")
+
+        SDKServices.httpClient.get(url: url) { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .success(let data):
+                guard let envelope = AdResponseEnvelope.parse(data: data) else {
+                    self.failLoad(message: "Error: Invalid response", code: Constants.ErrorCodes.invalidResponse)
                     return
                 }
-                
-                guard let data = data else {
-                    print("NativeAdView: No data received from server")
-                    self.loadingLabel.text = "Error: No data received"
-                    return
-                }
-                
-                guard let content = String(data: data, encoding: .utf8) else {
-                    print("NativeAdView: Invalid response encoding")
-                    self.loadingLabel.text = "Error: Invalid response"
-                    return
-                }
-                
-                print("NativeAdView: Received response: \(content)")
-                
-                do {
-                    if let jsonData = content.data(using: .utf8),
-                       let json = try JSONSerialization.jsonObject(with: jsonData) as? [String: Any] {
-                        
-                        print("NativeAdView: Successfully parsed JSON response")
-                        
-                        if let adm = json["adm"] as? String {
-                            print("NativeAdView: Found adm field in response")
-                            
-                            if let positionValue = json["position"] as? Int,
-                               let position = bidscubeSdk.AdPosition(rawValue: positionValue) {
-                                print("NativeAdView: Received position from server: \(positionValue) - \(self.displayName(for: position))")
-                                DispatchQueue.main.async {
-                                    BidscubeSDK.setResponseAdPosition(position)
-                                }
-                            }
-                            
-                            // Process SKAdNetwork response if present
-                            if let skadnetworkData = json["skadnetwork"] as? [String: Any] {
-                                print("NativeAdView: Found SKAdNetwork data in response")
-                            if let skadnetworkResponse = SKAdNetworkManager.parseSKAdNetworkResponse(from: skadnetworkData) {
-                                print("NativeAdView: Successfully parsed SKAdNetwork response")
-                                SKAdNetworkManager.processSKAdNetworkResponse(skadnetworkResponse)
-                                } else {
-                                    print("NativeAdView: Failed to parse SKAdNetwork response")
-                                }
-                            } else {
-                                print("NativeAdView: No SKAdNetwork data in response")
-                            }
-                            
-                            self.loadNativeAdContent(adm)
-                        } else {
-                            print("NativeAdView: No adm field found in response, treating entire content as native ad")
-                            self.loadNativeAdContent(content)
-                        }
-                    } else {
-                        print("NativeAdView: Response is not valid JSON, treating as direct native ad content")
-                        self.loadNativeAdContent(content)
-                    }
-                } catch {
-                    print("NativeAdView: JSON parsing failed: \(error), treating as direct native ad content")
-                    self.loadNativeAdContent(content)
-                }
+                envelope.applySideEffects()
+                self.loadNativeAdContent(envelope.rawBody)
+            case .failure(let error):
+                self.failLoad(message: "Error: \(error.localizedDescription)")
             }
-        }.resume()
+        }
     }
-    
+
     private func loadImage(from urlString: String, into imageView: UIImageView) {
-        print("NativeAdView: Loading image from URL: \(urlString)")
-        
-        let decodedUrlString = decodeEscapedString(urlString)
-        
-        print("NativeAdView: Decoded URL: \(decodedUrlString)")
-        
+        let decodedUrlString = NativeAdParser.decodeEscapedString(urlString)
+        Logger.info("NativeAdView: Loading image from URL: \(decodedUrlString)")
+
         guard let url = URL(string: decodedUrlString) else {
-            print("NativeAdView: Invalid image URL after decoding: \(decodedUrlString)")
+            Logger.error("NativeAdView: Invalid image URL after decoding: \(decodedUrlString)")
             imageView.backgroundColor = .systemRed
             return
         }
-        
-        print("NativeAdView: Starting image download from: \(url.absoluteString)")
-        
-        URLSession.shared.dataTask(with: url) { [weak self] data, response, error in
+
+        URLSession.shared.dataTask(with: url) { [weak self] data, _, error in
             DispatchQueue.main.async {
-                guard let self = self else { return }
-                
-                if let error = error {
-                    print("NativeAdView: Image download error: \(error.localizedDescription)")
+                guard self != nil else { return }
+
+                if let error {
+                    Logger.error("NativeAdView: Image download error: \(error.localizedDescription)")
                     imageView.backgroundColor = .systemRed
                     return
                 }
-                
-                guard let data = data else {
-                    print("NativeAdView: No image data received")
+
+                guard let data, !data.isEmpty, let image = UIImage(data: data) else {
+                    Logger.error("NativeAdView: Failed to create UIImage from data")
                     imageView.backgroundColor = .systemRed
                     return
                 }
-                
-                print("NativeAdView: Received image data: \(data.count) bytes")
-                
-                if data.count == 0 {
-                    print("NativeAdView: Received empty image data")
-                    imageView.backgroundColor = .systemRed
-                    return
-                }
-                
-                guard let image = UIImage(data: data) else {
-                    print("NativeAdView: Failed to create UIImage from data")
-                    imageView.backgroundColor = .systemRed
-                    return
-                }
-                
-                print("NativeAdView: Successfully loaded image: \(image.size)")
+
                 imageView.image = image
                 imageView.backgroundColor = .clear
             }
         }.resume()
-    }
-    
-    private func decodeEscapedString(_ string: String) -> String {
-        var decoded = string
-        
-        decoded = decoded.replacingOccurrences(of: "\\u0026", with: "&")
-        decoded = decoded.replacingOccurrences(of: "\\/", with: "/")
-        decoded = decoded.replacingOccurrences(of: "\\\"", with: "\"")
-        decoded = decoded.replacingOccurrences(of: "\\\\", with: "\\")
-        decoded = decoded.replacingOccurrences(of: "\\n", with: "\n")
-        decoded = decoded.replacingOccurrences(of: "\\t", with: "\t")
-        decoded = decoded.replacingOccurrences(of: "\\r", with: "\r")
-        
-        if let data = decoded.data(using: .utf8),
-           let decodedString = String(data: data, encoding: .utf8) {
-            return decodedString
-        }
-        
-        return decoded
     }
 
     public func setCTAText(_ text: String) {
@@ -802,37 +581,24 @@ public final class NativeAdView: UIView {
         }
     }
     
-    private func displayName(for position: bidscubeSdk.AdPosition) -> String {
-        switch position {
-        case .unknown: return "UNKNOWN"
-        case .aboveTheFold: return "ABOVE_THE_FOLD"
-        case .dependOnScreenSize: return "DEPEND_ON_SCREEN_SIZE"
-        case .belowTheFold: return "BELOW_THE_FOLD"
-        case .header: return "HEADER"
-        case .footer: return "FOOTER"
-        case .sidebar: return "SIDEBAR"
-        case .fullScreen: return "FULL_SCREEN"
-        }
-    }
-    
     @objc private func ctaButtonTapped() {
-        print("NativeAdView: CTA button tapped for placement: \(placementId)")
+        Logger.info("NativeAdView: CTA button tapped for placement: \(placementId)")
         handleAdClick()
     }
-    
+
     @objc private func adTapped() {
-        print("NativeAdView: Ad tapped for placement: \(placementId)")
+        Logger.info("NativeAdView: Ad tapped for placement: \(placementId)")
         handleAdClick()
     }
-    
+
     private func handleAdClick() {
         callback?.onAdClicked(placementId)
-        
+
         if let clickURL = clickURL, let url = URL(string: clickURL) {
-            print("NativeAdView: Opening URL in browser: \(clickURL)")
+            Logger.info("NativeAdView: Opening URL in browser: \(clickURL)")
             UIApplication.shared.open(url, options: [:], completionHandler: nil)
         } else {
-            print("NativeAdView: No click URL available")
+            Logger.info("NativeAdView: No click URL available")
         }
     }
 }

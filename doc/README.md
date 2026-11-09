@@ -2,7 +2,7 @@
 
 **Repository:** `bidscube-sdk-ios`  
 **Package:** `bidscubeSdk`  
-**Current version:** 1.2.7  
+**Current version:** 1.2.8  
 **Minimum iOS:** 13.0  
 
 Ця папка містить **внутрішню та інтеграційну** документацію для команди BidsCube (інженери, QA, продукт, реліз).
@@ -22,7 +22,7 @@
 |------|------------|------|
 | **New engineer** | [developer/team-onboarding.md](developer/team-onboarding.md) | [developer/codebase-map.md](developer/codebase-map.md), [developer/architecture.md](developer/architecture.md) |
 | **Integrator / client support** | [developer/integration-guide.md](developer/integration-guide.md) | [developer/api-reference.md](developer/api-reference.md), [developer/callbacks-and-events.md](developer/callbacks-and-events.md) |
-| **PM / management** | [management/product-overview.md](management/product-overview.md) | [management/release-1.2.7.md](management/release-1.2.7.md) |
+| **PM / management** | [management/product-overview.md](management/product-overview.md) | [management/release-1.2.8.md](management/release-1.2.8.md) |
 | **QA** | [qa/test-app-guide.md](qa/test-app-guide.md) | [qa/video-interstitial-qa.md](qa/video-interstitial-qa.md), [qa/full-regression-checklist.md](qa/full-regression-checklist.md) |
 | **Release owner** | [developer/build-release-ci.md](developer/build-release-ci.md) | [`RELEASE.md`](../RELEASE.md) |
 
@@ -35,6 +35,7 @@
 | Document | Description |
 |----------|-------------|
 | [product-overview.md](management/product-overview.md) | SDK capabilities, ad formats, distribution |
+| [release-1.2.8.md](management/release-1.2.8.md) | Rewarded leave-confirm, real ad-view callbacks, parsers/HTTP tests |
 | [release-1.2.7.md](management/release-1.2.7.md) | Video interstitial autoClose, skip 15s, end card UX |
 | [release-1.2.6.md](management/release-1.2.6.md) | Publisher `user_id` on ad requests |
 | [release-1.2.5.md](management/release-1.2.5.md) | OpenRTB podded video, packaging, sign-off |
@@ -80,7 +81,7 @@
 | OpenRTB | Response-side pod parsing only — **no POST bid client** |
 | Video interstitial | `showInterstitialVideoAd` → `VideoInterstitialPresenter` |
 | Rewarded video | `showRewardedVideoAd` → `AdViewController` / `VideoAdView` |
-| Git release tag | `v1.2.7` |
+| Git release tag | `v1.2.8` |
 | CI | `.github/workflows/publish.yml` on tag push |
 
 ---
