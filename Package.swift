@@ -36,6 +36,9 @@ let package = Package(
                 "Views/ContentView.swift",
                 "Views/SDKTestView.swift"
             ],
+            resources: [
+                .copy("PrivacyInfo.xcprivacy")
+            ],
             publicHeadersPath: "include",
             cSettings: [
                 .headerSearchPath("include"),

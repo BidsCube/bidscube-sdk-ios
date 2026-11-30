@@ -75,6 +75,16 @@ public final class ImageAdView: UIView {
         self.callback = callback
     }
 
+    deinit {
+        tearDownWebView()
+    }
+
+    private func tearDownWebView() {
+        webView.navigationDelegate = nil
+        webView.stopLoading()
+        webView.loadHTMLString("", baseURL: nil)
+    }
+
     public func loadAdFromURL(_ url: URL) {
         loadingLabel.isHidden = false
         loadingLabel.text = "Loading Ad..."
@@ -91,14 +101,19 @@ public final class ImageAdView: UIView {
                 envelope.applySideEffects()
                 self.loadAdContent(envelope.renderPayload)
             case .failure(let error):
-                self.failLoad(message: error.localizedDescription)
+                self.failLoad(networkError: error)
             }
         }
     }
 
     private func failLoad(message: String) {
+        failLoad(networkError: .unknown(NSError(domain: "ImageAdView", code: 0, userInfo: [NSLocalizedDescriptionKey: message])))
+    }
+
+    private func failLoad(networkError: NetworkError) {
+        let message = networkError.localizedDescription ?? Constants.ErrorMessages.networkError
         loadingLabel.text = "Error: \(message)"
-        callback?.onAdFailed(placementId, errorCode: Constants.ErrorCodes.networkError, errorMessage: message)
+        callback?.onAdFailed(placementId, errorCode: networkError.errorCode, errorMessage: message)
     }
 
     private func notifyLoaded() {

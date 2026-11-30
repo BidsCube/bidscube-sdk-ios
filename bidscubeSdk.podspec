@@ -1,6 +1,6 @@
 Pod::Spec.new do |spec|
   spec.name         = "bidscubeSdk"
-  spec.version      = "1.2.8"
+  spec.version      = "1.2.13"
   spec.summary      = "BidsCube iOS SDK for displaying ads"
   spec.description  = <<-DESC
                       BidsCube iOS SDK provides a comprehensive solution for displaying image, video, and native ads in iOS applications.
@@ -36,6 +36,10 @@ Pod::Spec.new do |spec|
     "bidscubeSdk/Views/SDKTestView.swift"
   ]
   spec.public_header_files = "bidscubeSdk/bidscubeSdk.h"
+
+  spec.resource_bundles = {
+    'bidscubeSdk_Privacy' => 'bidscubeSdk/PrivacyInfo.xcprivacy'
+  }
   
   spec.dependency 'GoogleAds-IMA-iOS-SDK', '~> 3.19'
   

@@ -10,13 +10,17 @@ public class NetworkManager {
     
     // MARK: - Initialization
     
-    public init(timeout: TimeInterval = 30.0) {
+    public init(timeout: TimeInterval = 30.0, session: URLSession? = nil) {
         self.timeout = timeout
-        
-        let config = URLSessionConfiguration.default
-        config.timeoutIntervalForRequest = timeout
-        config.timeoutIntervalForResource = timeout
-        self.session = URLSession(configuration: config)
+
+        if let session {
+            self.session = session
+        } else {
+            let config = URLSessionConfiguration.default
+            config.timeoutIntervalForRequest = timeout
+            config.timeoutIntervalForResource = timeout
+            self.session = URLSession(configuration: config)
+        }
     }
     
     // MARK: - Public Methods
@@ -112,16 +116,21 @@ public class NetworkManager {
                     return
                 }
                 
+                if httpResponse.statusCode == 204 {
+                    completion(.failure(.noFill))
+                    return
+                }
+
                 guard 200...299 ~= httpResponse.statusCode else {
                     completion(.failure(.httpError(httpResponse.statusCode)))
                     return
                 }
-                
-                guard let data = data else {
-                    completion(.failure(.noData))
+
+                guard let data, !data.isEmpty else {
+                    completion(.failure(.noFill))
                     return
                 }
-                
+
                 completion(.success(data))
             }
         }.resume()
@@ -136,6 +145,7 @@ public enum NetworkError: Error, LocalizedError {
     case noData
     case invalidResponse
     case httpError(Int)
+    case noFill
     case timeout
     case networkUnavailable
     case unknown(Error)
@@ -148,6 +158,8 @@ public enum NetworkError: Error, LocalizedError {
             return "No data received"
         case .invalidResponse:
             return "Invalid response"
+        case .noFill:
+            return Constants.ErrorMessages.noFill
         case .httpError(let code):
             return "HTTP error: \(code)"
         case .timeout:
@@ -167,6 +179,8 @@ public enum NetworkError: Error, LocalizedError {
             return Constants.ErrorCodes.invalidResponse
         case .invalidResponse:
             return Constants.ErrorCodes.invalidResponse
+        case .noFill:
+            return Constants.ErrorCodes.noFill
         case .httpError(let code):
             return code
         case .timeout:

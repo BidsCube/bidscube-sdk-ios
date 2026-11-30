@@ -1,0 +1,44 @@
+---
+description: Production iOS AdTech SDK engineering standards for bidscube-sdk-ios
+globs: ["**/*.swift", "**/*.m", "**/*.h", "**/Package.swift", "**/*.podspec", "**/PrivacyInfo.xcprivacy", "**/Info.plist"]
+alwaysApply: true
+---
+
+# BidsCube iOS SDK — Engineering Rules
+
+You are working on `bidscube-sdk-ios`, a production mobile AdTech SDK built with Swift 6.0 (SPM + CocoaPods, Google IMA, SKAdNetwork, optional tvOS). Follow Apple platform guidelines and global AdTech SDK standards strictly.
+
+## 1. Swift 6 Concurrency & Threading
+- Respect Swift 6 strict concurrency (`Sendable`, `@MainActor` isolation) with zero data-race warnings.
+- NEVER perform synchronous network calls, heavy JSON/VAST parsing, or blocking `UserDefaults` / disk I/O on the main thread during `initialize()`.
+- Run networking via `URLSession` async/await or background queues, and dispatch all `UIView`, `UIViewController`, `WKWebView`, and public delegate callbacks strictly on `@MainActor` / `DispatchQueue.main`.
+- Configure explicit `timeoutIntervalForRequest` and `timeoutIntervalForResource`, and treat `HTTP 204` as a normal `noFill` result rather than a transport error.
+
+## 2. Memory Safety & Retain-Cycle Prevention
+- Always mark public `delegate` properties as `weak` (`weak var delegate: ...`).
+- Always use `[weak self]` inside escaping closures, `URLSession` handlers, `Timer` blocks, and notification observers.
+- **WKWebView cleanup**: `WKUserContentController.add(_:name:)` strongly retains the handler! Always call `configuration.userContentController.removeScriptMessageHandler(forName:)` (or use a weak proxy wrapper) and `webView.stopLoading()` on teardown / `deinit`.
+- **Video / IMA cleanup**: Invalidate all countdown/timeout `Timer`s, stop `AVPlayer`, and call `adsManager?.destroy()` on dismiss/teardown so no background audio or leaks remain.
+
+## 3. UIKit, Multi-Scene & Safe Area (iPhone / Dynamic Island / iPad)
+- NEVER use deprecated `UIApplication.shared.keyWindow` or `UIScreen.main.bounds` blindly. Resolve the active `UIWindowScene` (`UIApplication.shared.connectedScenes`) or require/prefer an explicit `presentingViewController`.
+- Any full-screen ad controller (Interstitial, Rewarded, Video) MUST constrain close (`X`), skip, mute, and countdown controls to `view.safeAreaLayoutGuide` so Dynamic Island, notch, and home indicator never obscure tappable UI.
+- Support orientation changes and iPad multitasking (`viewWillTransition(to:with:)`) cleanly.
+
+## 4. App Store Compliance, Privacy & SKAdNetwork
+- Maintain an accurate `PrivacyInfo.xcprivacy` (Apple Privacy Manifest) declaring all Required Reason APIs (e.g., `NSPrivacyAccessedAPICategoryUserDefaults`) and collected/tracking data types.
+- Ensure `PrivacyInfo.xcprivacy` is packaged in BOTH `Package.swift` (`resources: [.copy("PrivacyInfo.xcprivacy")]`) and `.podspec` (`resource_bundles`).
+- Before reading or sending IDFA (`ASIdentifierManager`), check `ATTrackingManager.trackingAuthorizationStatus == .authorized`, `UserDefaults.standard` TCF v2.2 (`IABTCF_TCString`), UMP consent, and COPPA/child-directed flags.
+- Keep `SKAdNetwork` impression/click methods (`SKAdImpression` / StoreKit) updated for current iOS versions without blocking older supported targets (`#available(iOS 16.0, *)`).
+
+## 5. Packaging & Version Alignment (SPM + CocoaPods)
+- Keep minimum deployment target (e.g., iOS 13.0+), Swift tools version, and dependency versions (`GoogleAds-IMA-iOS-SDK`) strictly identical across `Package.swift`, `*.podspec`, and `README.md`.
+- Mark internal APIs with `internal` / `@_spi` rather than exposing internal helpers as `public`.
+- Any public API change or new error case must update `docs/errors.md` and `CHANGELOG.md`.
+
+## 6. Testing & Verification Gate
+- Every change to request building, response parsing (`HTML`, `VAST`, `Native JSON`), SKAdNetwork payload handling, or error mapping MUST include `XCTest` / Swift Testing unit tests using `URLProtocol` mocks (covering HTTP 200, 204, timeout, malformed `adm`).
+- Include memory-leak assertions (`addTeardownBlock` checking `weak` references become `nil`) for banner, interstitial, and `WKWebView` wrappers.
+- Before finishing any task, verify:
+  - `swift test` or `xcodebuild test` passes with zero Swift 6 concurrency errors.
+  - `pod lib lint --allow-warnings` passes if `.podspec`, `Package.swift`, or public headers/resources changed.

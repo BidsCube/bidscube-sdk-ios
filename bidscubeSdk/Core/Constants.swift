@@ -26,7 +26,7 @@ public struct Constants {
     }
     
     public static let userAgentPrefix = "BidscubeSDK-iOS"
-    public static let sdkVersion = "1.2.8"
+    public static let sdkVersion = "1.2.13"
     
     public struct ErrorCodes {
         public static let invalidURL = -1
@@ -39,6 +39,8 @@ public struct Constants {
         public static let presenterUnavailable = -7
         /// VAST/XML or markup could not be used for playback.
         public static let invalidAdMarkup = -8
+        /// SSP returned no ad (e.g. HTTP 204).
+        public static let noFill = -9
     }
     
     public struct ErrorMessages {
@@ -48,6 +50,7 @@ public struct Constants {
         public static let timeoutError = "Request timed out"
         public static let consentRequired = "User consent required"
         public static let sdkNotInitialized = "SDK not initialized"
+        public static let noFill = "No ad fill"
         public static let presenterUnavailable = "No view controller available to present the video ad"
         public static let invalidAdMarkup = "Invalid video ad markup or VAST payload"
     }

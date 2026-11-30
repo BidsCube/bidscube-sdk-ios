@@ -78,6 +78,9 @@ public final class VideoAdView: UIView {
     public func cleanup() {
         imaVideoHandler?.cleanup()
         imaVideoHandler = nil
+        webView.navigationDelegate = nil
+        webView.stopLoading()
+        webView.loadHTMLString("", baseURL: nil)
     }
 
     /// Invoked when the fullscreen `AdViewController` asks to dismiss (system back button or ✕): maps to skip-when-needed + close.

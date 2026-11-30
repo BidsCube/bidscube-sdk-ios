@@ -34,7 +34,7 @@ public final class BannerAdView: UIView {
         switch bannerPosition {
         case .header, .footer:
             bannerHeight = 50
-            bannerWidth = UIScreen.main.bounds.width
+            bannerWidth = DeviceInfo.screenWidthInPoints(fallbackView: self)
         case .sidebar:
             bannerHeight = 250
             bannerWidth = 120
@@ -108,6 +108,16 @@ public final class BannerAdView: UIView {
         self.placementId = placementId
         self.callback = callback
     }
+
+    deinit {
+        tearDownWebView()
+    }
+
+    private func tearDownWebView() {
+        webView.navigationDelegate = nil
+        webView.stopLoading()
+        webView.loadHTMLString("", baseURL: nil)
+    }
     
     public func loadAdFromURL(_ url: URL) {
         loadingLabel.isHidden = false
@@ -125,7 +135,7 @@ public final class BannerAdView: UIView {
                 envelope.applySideEffects()
                 self.loadAdContent(envelope.renderPayload)
             case .failure(let error):
-                self.failLoad(message: error.localizedDescription)
+                self.failLoad(networkError: error)
             }
         }
     }
@@ -141,8 +151,13 @@ public final class BannerAdView: UIView {
     }
 
     private func failLoad(message: String) {
+        failLoad(networkError: .unknown(NSError(domain: "BannerAdView", code: 0, userInfo: [NSLocalizedDescriptionKey: message])))
+    }
+
+    private func failLoad(networkError: NetworkError) {
+        let message = networkError.localizedDescription ?? Constants.ErrorMessages.networkError
         loadingLabel.text = "Error: \(message)"
-        callback?.onAdFailed(placementId, errorCode: Constants.ErrorCodes.networkError, errorMessage: message)
+        callback?.onAdFailed(placementId, errorCode: networkError.errorCode, errorMessage: message)
     }
 
     private func notifyLoaded() {

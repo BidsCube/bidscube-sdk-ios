@@ -615,8 +615,8 @@ public final class AdViewController: UIViewController {
     }
     
     private func setupScreenSizeDependentLayout(_ adView: UIView) {
-        let screenHeight = UIScreen.main.bounds.height
-        
+        let screenHeight = DeviceInfo.screenHeightInPoints(fallbackView: view)
+
         if screenHeight > 800 {
             setupAboveTheFoldLayout(adView)
         } else {

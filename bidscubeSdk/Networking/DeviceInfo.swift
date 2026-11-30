@@ -1,6 +1,7 @@
 import Foundation
 import UIKit
 import AdSupport
+import AppTrackingTransparency
 
 public struct DeviceInfo {
     
@@ -25,11 +26,43 @@ public struct DeviceInfo {
 }
     
     public static var deviceWidth: Int {
-        Int(UIScreen.main.bounds.width * UIScreen.main.scale)
+        Int(screenSizeInPoints.width * screenScale)
     }
-    
+
     public static var deviceHeight: Int {
-        Int(UIScreen.main.bounds.height * UIScreen.main.scale)
+        Int(screenSizeInPoints.height * screenScale)
+    }
+
+    /// Width in points for layout (prefers foreground window scene over legacy `UIScreen.main`).
+    public static func screenWidthInPoints(fallbackView: UIView? = nil) -> CGFloat {
+        if let view = fallbackView, view.bounds.width > 0 {
+            return view.bounds.width
+        }
+        return screenSizeInPoints.width
+    }
+
+    public static func screenHeightInPoints(fallbackView: UIView? = nil) -> CGFloat {
+        if let view = fallbackView, view.bounds.height > 0 {
+            return view.bounds.height
+        }
+        return screenSizeInPoints.height
+    }
+
+    private static var screenSizeInPoints: CGSize {
+        if let scene = UIApplication.shared.connectedScenes
+            .compactMap({ $0 as? UIWindowScene })
+            .first(where: { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }),
+           let window = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first {
+            return window.bounds.size
+        }
+        return UIScreen.main.bounds.size
+    }
+
+    private static var screenScale: CGFloat {
+        if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+            return scene.screen.scale
+        }
+        return UIScreen.main.scale
     }
     
     public static var language: String {
@@ -53,19 +86,25 @@ public struct DeviceInfo {
     }
     
     public static var isTrackingEnabled: Bool {
+        if coppa == "1" {
+            return false
+        }
         if #available(iOS 14, *) {
-            return ASIdentifierManager.shared().isAdvertisingTrackingEnabled
-        } else {
-            return true
+            return ATTrackingManager.trackingAuthorizationStatus == .authorized
         }
+        return ASIdentifierManager.shared().isAdvertisingTrackingEnabled
     }
-    
+
     public static var advertisingIdentifier: String {
+        let zeroedIDFA = "00000000-0000-0000-0000-000000000000"
         guard isTrackingEnabled else {
-            return "12345678-1234-1234-1234-123456789012"
+            return zeroedIDFA
         }
-        
-        return ASIdentifierManager.shared().advertisingIdentifier.uuidString
+        let idfa = ASIdentifierManager.shared().advertisingIdentifier
+        if idfa.uuidString == zeroedIDFA {
+            return zeroedIDFA
+        }
+        return idfa.uuidString
     }
     
     public static var doNotTrack: Int {
